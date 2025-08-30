@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Happy Birthday</title>
+  <style>
+    :root{
+      --bg1:#ffdde1; --bg2:#ee9ca7; --accent:#ff5db1; --accent2:#ff85c5; --muted:#9aa0a6; --card:#ffffff;
+    }
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{
+      display:flex;align-items:center;justify-content:center;overflow:hidden;
+      background:
+        radial-gradient(1500px 700px at 20% 10%, rgba(255,255,255,0.12), transparent 50%),
+        linear-gradient(120deg,var(--bg1),var(--bg2));
+      animation: hue 12s ease-in-out infinite alternate;
+      padding:18px;
+    }
+    @keyframes hue{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(14deg)}}
+
+    .stage{position:relative;width:min(960px,96vw);height:min(740px,92vh);border-radius:22px;box-shadow:0 14px 48px rgba(0,0,0,.18);backdrop-filter: blur(6px);
+      background:linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.04));
+      display:flex;flex-direction:column;align-items:center;justify-content:center;}
+
+    header{position:absolute;top:16px;left:20px;right:20px;text-align:center;color:#fff;font-weight:700;letter-spacing:.2px}
+
+    h1{color:#fff;margin:0 10px;font-size:28px;text-align:center;transition:transform .25s ease, opacity .25s ease}
+
+    .controls{margin-top:18px;display:flex;gap:16px;align-items:center;justify-content:center;position:relative;height:110px;width:100%}
+
+    .btn{appearance:none;border:none;padding:14px 22px;border-radius:14px;font-size:16px;cursor:pointer;user-select:none;box-shadow:0 8px 22px rgba(0,0,0,.14);
+      transform-origin:center;transition:transform .2s ease, box-shadow .2s ease}
+    .btn:active{transform:translateY(2px)}
+
+    .yes{background:linear-gradient(90deg,var(--accent),var(--accent2));color:white}
+    .yes.glow{animation:pulse 1.3s infinite;box-shadow:0 0 38px rgba(255,93,177,.45), 0 10px 24px rgba(255,93,177,.16)}
+    @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+
+    .no{background:linear-gradient(90deg,#bfbfbf,#9a9a9a);color:white;position:relative}
+
+    /* message card */
+    .card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+    .card-inner{width:min(700px,86%);background:var(--card);border-radius:18px;padding:26px 22px;box-shadow:0 18px 60px rgba(0,0,0,.16);
+      transform:scale(.86) rotateX(10deg);opacity:0;transition:all 600ms cubic-bezier(.2,.9,.3,1)}
+    .card-inner.show{transform:scale(1) rotateX(0);opacity:1;pointer-events:auto}
+    .card h2{margin:0 0 6px 0;font-size:24px;color:#222}
+    .card p{margin:6px 0 0 0;color:#333;font-size:16px}
+    .actions{display:flex;gap:10px;margin-top:14px}
+    .mini-btn{padding:8px 12px;border:none;border-radius:10px;background:#efefef;cursor:pointer}
+
+    /* floating quips when No dodges */
+    .quip{position:absolute;pointer-events:none;color:#fff;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.25);opacity:0;transform:translateY(8px) scale(.96);
+      transition:opacity .35s ease, transform .35s cubic-bezier(.2,.9,.3,1)}
+    .quip.show{opacity:1;transform:translateY(-10px) scale(1)}
+
+    /* wink animation */
+    .wink{display:inline-block;transform-origin:center;animation:wink 1.4s 1 .4s}
+    @keyframes wink{0%,70%,100%{transform:scale(1)}80%{transform:scale(1) rotate(0)}85%{transform:rotate(-18deg)}92%{transform:rotate(12deg)}97%{transform:rotate(-6deg)}}
+
+    /* confetti canvas */
+    canvas.confetti{position:absolute;inset:0;z-index:3;pointer-events:none}
+
+    /* balloons layer */
+    #balloonLayer{position:absolute;inset:0;z-index:2;pointer-events:none}
+
+    @media (max-width:520px){
+      h1{font-size:20px}
+      .btn{padding:12px 16px;font-size:15px}
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <header>Happy Birthday</header>
+
+    <div style="text-align:center">
+      <h1 id="title">Do you want to see your birthday surprise?</h1>
+    </div>
+
+    <div class="controls" id="controls">
+      <button class="btn yes" id="yesBtn">Yes — show me 🎁</button>
+      <button class="btn no" id="noBtn">No — not yet 🙈</button>
+    </div>
+
+    <div id="balloonLayer"></div>
+    <canvas id="confetti" class="confetti"></canvas>
+
+    <!-- Final card -->
+    <div class="card" id="cardLayer" aria-hidden="true">
+      <div class="card-inner" id="card">
+        <h2>🎉 Happy birthday! 🎉</h2>
+        <p>Only doing this because of your free 10 days subscription and finally don’t feel like a nonce talking to you <span class="wink">😉</span></p>
+        <div class="actions">
+          <button class="mini-btn" id="againBtn">Replay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Elements & State ----------
+    const stage = document.getElementById('stage');
+    const title = document.getElementById('title');
+    const yesBtn = document.getElementById('yesBtn');
+    const noBtn = document.getElementById('noBtn');
+    const cardLayer = document.getElementById('cardLayer');
+    const card = document.getElementById('card');
+    const againBtn = document.getElementById('againBtn');
+    const balloonLayer = document.getElementById('balloonLayer');
+
+    const confettiCanvas = document.getElementById('confetti');
+    const ctx = confettiCanvas.getContext('2d');
+
+    let noClicks = 0;
+    let hardMode = false; // when true, No dodges on hover/touch
+
+    const earlyNoMessages = [
+      "Why are you pressing No still, I put blood, sweat and tears into this!",
+      "Why you still pressing No?",
+      "Fine… you unlocked HARD MODE 😏"
+    ];
+
+    const quips = ["Too slow 😜","Catch me if you can!","Nope, not today 🙃","Almost had it 😏","Hehe dodged again!","Try Yes… it’s friendlier ✨"]; 
+
+    // audio (created on first user gesture)
+    let audioCtx = null;
+    function ensureAudio(){ if(!audioCtx){ try{audioCtx = new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } }
+    function beep(freq=880, dur=0.07){ if(!audioCtx) return; const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='square'; o.frequency.value=freq; o.connect(g); g.connect(audioCtx.destination); g.gain.value=.07; o.start(); setTimeout(()=>{g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.05);o.stop(audioCtx.currentTime+0.06)}, dur*1000); }
+    function chime(){ if(!audioCtx) return; const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='triangle'; o.frequency.value=740; o.connect(g); g.connect(audioCtx.destination); g.gain.value=.06; o.start(); setTimeout(()=>{o.frequency.exponentialRampToValueAtTime(1480, audioCtx.currentTime+0.35);},0); setTimeout(()=>{g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.5);o.stop(audioCtx.currentTime+0.52)},520); }
+
+    // ---------- Helpers ----------
+    const rand = (min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+
+    function showQuipNear(el, text){
+      const q = document.createElement('div');
+      q.className='quip';
+      q.textContent=text;
+      stage.appendChild(q);
+      const r = el.getBoundingClientRect();
+      const s = stage.getBoundingClientRect();
+      const x = r.left - s.left + r.width/2 + rand(-40,40);
+      const y = r.top - s.top - 8 + rand(-10,10);
+      q.style.left = x+"px"; q.style.top = y+"px";
+      requestAnimationFrame(()=> q.classList.add('show'));
+      setTimeout(()=>{ q.style.opacity=0; q.style.transform='translateY(-22px) scale(.94)'; }, 420);
+      setTimeout(()=> q.remove(), 900);
+    }
+
+    // move No by a limited distance so it doesn't go too far
+    function nudgeNo(){
+      const s = stage.getBoundingClientRect();
+      const r = noBtn.getBoundingClientRect();
+      const maxStep = 220; // px max distance per hop
+
+      // current pos relative to stage
+      const curX = r.left - s.left; const curY = r.top - s.top;
+      let nx = curX + rand(-maxStep, maxStep);
+      let ny = curY + rand(-maxStep, maxStep);
+
+      // keep within stage bounds with padding
+      const pad = 12;
+      nx = Math.max(pad, Math.min(nx, s.width - r.width - pad));
+      ny = Math.max(pad, Math.min(ny, s.height - r.height - pad));
+
+      noBtn.style.position='absolute';
+      noBtn.style.left = nx + 'px';
+      noBtn.style.top  = ny + 'px';
+      noBtn.style.transition = 'transform .22s cubic-bezier(.2,.9,.3,1), left .18s ease, top .18s ease';
+      noBtn.style.transform = `rotate(${rand(-25,25)}deg) scale(1.04)`;
+      setTimeout(()=>{ noBtn.style.transform='rotate(0) scale(1)'; }, 260);
+
+      showQuipNear(noBtn, quips[rand(0, quips.length-1)]);
+      beep(900, .06);
+    }
+
+    // ---------- No button logic ----------
+    noBtn.addEventListener('click', (e)=>{
+      ensureAudio();
+      noClicks++;
+      if(!hardMode){
+        title.textContent = earlyNoMessages[Math.min(earlyNoMessages.length-1, noClicks-1)];
+        // little shake
+        noBtn.animate([{transform:'translateX(0)'},{transform:'translateX(-10px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:360,easing:'ease-out'});
+        if(noClicks>=3){ hardMode = true; yesBtn.classList.add('glow'); setTimeout(()=>nudgeNo(), 200); }
+      } else {
+        // In hard mode, clicking No still makes it hop
+        nudgeNo();
+      }
+    }, {passive:false});
+
+    // Run away on hover / near touch in hard mode
+    noBtn.addEventListener('mouseenter', ()=>{ if(hardMode) nudgeNo(); });
+    noBtn.addEventListener('mousemove', ()=>{ if(hardMode) nudgeNo(); });
+    noBtn.addEventListener('touchstart', (e)=>{ if(hardMode){ e.preventDefault(); nudgeNo(); } }, {passive:false});
+
+    // ---------- Yes flow ----------
+    yesBtn.addEventListener('click', ()=>{
+      ensureAudio();
+      revealCard();
+      chime();
+    });
+
+    function revealCard(){
+      document.getElementById('controls').style.display='none';
+      title.style.opacity='0';
+      cardLayer.setAttribute('aria-hidden','false');
+      card.classList.add('show');
+      startConfetti();
+      launchBalloons(14);
+    }
+
+    againBtn.addEventListener('click', resetAll);
+
+    function resetAll(){
+      // reset UI
+      document.getElementById('controls').style.display='';
+      title.style.opacity='';
+      title.textContent='Do you want to see your birthday surprise?';
+      card.classList.remove('show');
+      cardLayer.setAttribute('aria-hidden','true');
+      yesBtn.classList.remove('glow');
+      // reset No
+      noClicks=0; hardMode=false; noBtn.style.position='relative'; noBtn.style.left=''; noBtn.style.top='';
+      // clear balloons + confetti
+      balloonLayer.innerHTML=''; confettiParticles.length=0; confettiRunning=false; ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+    }
+
+    // ---------- Balloons ----------
+    function balloon(){
+      const d = document.createElement('div');
+      d.style.position='absolute'; d.style.bottom='-120px'; d.style.left=rand(6,94)+'%'; d.style.width=rand(46,110)+'px'; d.style.height=rand(60,140)+'px';
+      const hue = rand(0,360), hue2 = (hue+rand(10,80))%360;
+      d.innerHTML = `<svg viewBox="0 0 120 160" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+        <defs><linearGradient id="g${Math.random()}" x1="0" x2="1"><stop offset="0" stop-color="hsl(${hue},90%,70%)"/><stop offset="1" stop-color="hsl(${hue2},80%,60%)"/></linearGradient></defs>
+        <ellipse cx="60" cy="60" rx="44" ry="52" fill="url(#g${Math.random()})"/>
+        <path d="M60 112 v26" stroke="rgba(0,0,0,.25)" stroke-width="1"/>
+      </svg>`;
+      balloonLayer.appendChild(d);
+      const dur = rand(4200,8600);
+      d.style.transition=`transform ${dur}ms cubic-bezier(.2,.9,.3,1), opacity 800ms`;
+      setTimeout(()=>{ d.style.transform=`translateY(-${rand(520,980)}px) rotate(${rand(-18,22)}deg)`; d.style.opacity=0.98;}, rand(80,800));
+      setTimeout(()=> d.remove(), dur+1200);
+    }
+    function launchBalloons(count){ for(let i=0;i<count;i++) setTimeout(balloon, i*120); }
+
+    // ---------- Confetti ----------
+    function resizeCanvas(){ confettiCanvas.width=stage.clientWidth; confettiCanvas.height=stage.clientHeight; }
+    window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+    let confettiParticles=[]; let confettiRunning=false;
+    function Particle(){ this.x=Math.random()*confettiCanvas.width; this.y=-10-Math.random()*80; this.r=rand(6,12); this.c=`hsl(${rand(0,360)},85%,60%)`; this.tilt=Math.random()*10-5; this.vy=Math.random()*3+2.2; this.vx=Math.random()*1.4-0.7; this.spin=Math.random()*0.12-0.06; }
+    Particle.prototype.upd=function(){ this.y+=this.vy; this.x+=this.vx; this.tilt+=this.spin*4; if(this.y>confettiCanvas.height+20){ this.y=-20; this.x=Math.random()*confettiCanvas.width; } }
+    Particle.prototype.draw=function(){ ctx.beginPath(); ctx.fillStyle=this.c; ctx.save(); ctx.translate(this.x,this.y); ctx.rotate(this.tilt); ctx.fillRect(-this.r/2,-this.r/2,this.r,this.r*.6); ctx.restore(); }
+
+    function startConfetti(){ if(confettiRunning) return; confettiRunning=true; for(let i=0;i<200;i++) confettiParticles.push(new Particle()); animConfetti(); }
+    function burst(n=220){ for(let i=0;i<n;i++) confettiParticles.push(new Particle()); startConfetti(); }
+    function animConfetti(){ if(!confettiRunning) return; ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height); for(const p of confettiParticles){ p.upd(); p.draw(); } if(confettiParticles.length>1200) confettiParticles.splice(0, confettiParticles.length-600); requestAnimationFrame(animConfetti); }
+
+    function startConfetti(){ if(confettiRunning) return; confettiRunning=true; for(let i=0;i<180;i++) confettiParticles.push(new Particle()); animConfetti(); setTimeout(()=>burst(160), 700); }
+  </script>
+</body>
+</html>
